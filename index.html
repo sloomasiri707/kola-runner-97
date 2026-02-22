@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Kola Runner 97</title>
+<style>
+body { margin:0; background:black; color:#0f0; font-family:monospace; text-align:center; overflow:hidden;}
+canvas { background:#111; display:block; margin:auto; image-rendering: pixelated; }
+#menu {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    justify-content:center; align-items:center;
+    background:black; color:#0f0;
+}
+button {
+    font-family:monospace; font-size:20px;
+    padding:10px 20px; margin-top:20px;
+    background:#000; color:#0f0; border:2px solid #0f0;
+    cursor:pointer;
+}
+#ui { position:absolute; top:10px; left:10px; color:#0f0; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+<h1>KOLA RUNNER 97</h1>
+<p>ستايل 1997 • اضغط ابدأ</p>
+<button onclick="startGame()">ابدأ اللعب</button>
+<p id="bestScoreText"></p>
+</div>
+
+<div id="ui" style="display:none;">
+النقاط: <span id="score">0</span><br>
+أفضل رقم: <span id="best">0</span>
+</div>
+
+<canvas id="game" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let player, obstacles, score, speed, gameOver, running=false;
+let gravity = 0.7;
+
+let bestScore = localStorage.getItem("kola_best") || 0;
+document.getElementById("bestScoreText").textContent = "أفضل رقم: " + bestScore;
+document.getElementById("best").textContent = bestScore;
+
+const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+function beep(freq,duration){
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value=freq;
+    osc.type="square";
+    osc.start();
+    gain.gain.setValueAtTime(0.1,audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime+duration);
+}
+
+function startGame(){
+    document.getElementById("menu").style.display="none";
+    document.getElementById("ui").style.display="block";
+
+    player = {x:100, y:300, w:40, h:40, vy:0, jumping:false};
+    obstacles = [];
+    score = 0;
+    speed = 4;
+    gameOver = false;
+    running = true;
+}
+
+function spawnObstacle(){
+    if(!running) return;
+    const types=["rock","car","giant"];
+    let type = types[Math.floor(Math.random()*types.length)];
+    obstacles.push({x:800, y:310, w:40, h:40, type});
+}
+setInterval(spawnObstacle,1500);
+
+document.addEventListener("keydown", e=>{
+    if(!running) return;
+
+    if(e.code==="Space" && !player.jumping){
+        player.vy=-12;
+        player.jumping=true;
+        beep(600,0.1);
+    }
+    if(gameOver && e.code==="KeyR"){
+        location.reload();
+    }
+});
+
+function drawKola(){
+    ctx.fillStyle="#00ffcc";
+    ctx.fillRect(player.x,player.y,player.w,player.h);
+    ctx.fillStyle="#0ff";
+    ctx.fillRect(player.x-10,player.y+10,10,10);
+    ctx.fillRect(player.x+40,player.y+10,10,10);
+    ctx.fillStyle="#fff";
+    ctx.fillRect(player.x+10,player.y+10,5,5);
+}
+
+function drawObstacle(o){
+    if(o.type==="rock"){ ctx.fillStyle="#888"; }
+    if(o.type==="car"){ ctx.fillStyle="#f00"; }
+    if(o.type==="giant"){ ctx.fillStyle="#0ff"; }
+    ctx.fillRect(o.x,o.y,o.w,o.h);
+}
+
+function update(){
+    ctx.clearRect(0,0,800,400);
+
+    if(!running){
+        requestAnimationFrame(update);
+        return;
+    }
+
+    ctx.fillStyle="#333";
+    ctx.fillRect(0,350,800,50);
+
+    player.vy+=gravity;
+    player.y+=player.vy;
+
+    if(player.y>=300){
+        player.y=300;
+        player.jumping=false;
+    }
+
+    drawKola();
+
+    obstacles.forEach(o=>{
+        o.x-=speed;
+        drawObstacle(o);
+
+        if(player.x<o.x+o.w &&
+           player.x+player.w>o.x &&
+           player.y<o.y+o.h &&
+           player.y+player.h>o.y){
+            gameOver=true;
+            running=false;
+            beep(120,0.4);
+
+            if(score>bestScore){
+                bestScore=score;
+                localStorage.setItem("kola_best",bestScore);
+            }
+        }
+    });
+
+    obstacles=obstacles.filter(o=>o.x>-50);
+
+    if(!gameOver){
+        score++;
+        document.getElementById("score").textContent=score;
+        document.getElementById("best").textContent=bestScore;
+    }
+
+    if(score%500===0 && score>0){
+        speed+=0.5;
+        beep(900,0.05);
+    }
+
+    if(gameOver){
+        ctx.fillStyle="#0f0";
+        ctx.font="30px monospace";
+        ctx.fillText("GAME OVER - اضغط R",220,200);
+    }
+
+    requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
